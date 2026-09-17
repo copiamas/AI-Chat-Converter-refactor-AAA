@@ -1,11 +1,11 @@
 @echo off
 setlocal enabledelayedexpansion
 :: ============================================================
-:: AI Chat Converter - Electron Desktop App
+:: WebDown - Electron Desktop App
 :: ============================================================
 :: Uso: run.bat [dev|build|electron|cli|python-test|install|clean|opendesign|sync|help]
 
-title AI Chat Converter - Electron
+title WebDown - Electron
 
 :: OpenDesign artifact path
 set OPENDESIGN_HTML=%USERPROFILE%\AppData\Roaming\Open Design\namespaces\release-stable-win\data\projects\ai-chat-converter-reader-ui\ai-chat-converter.html
@@ -53,7 +53,7 @@ exit /b 1
 :menu
 cls
 echo ================================================================
-echo  AI Chat Converter / Electron - React UI + Python Engine
+echo  WebDown / Electron - React UI + Python Engine
 echo ================================================================
 echo [1] Dev Server  [2] Build  [3] Electron  [4] Cli
 echo [5] Install    [6] Clean  [7] Help     [8] Sync OpenDesign [0] Sair
@@ -153,7 +153,7 @@ pause
 goto menu
 
 :cli
-echo [CLI] AI Chat Converter CLI
+echo [CLI] WebDown CLI
 set CLI_FILE=%~2
 if "%CLI_FILE%"=="" set /p CLI_FILE=Informe o caminho do arquivo .html: 
 set "CLI_FILE=%CLI_FILE:"=%"
@@ -222,7 +222,7 @@ goto menu
 
 :help
 cls
-echo  AI Chat Converter / Electron
+echo  WebDown / Electron
 echo  Uso: run.bat [dev^|build^|electron^|cli^|python-test^|install^|clean^|opendesign^|sync^|help]
 echo  dev         - Servidor de desenvolvimento
 echo  build       - Build de producao

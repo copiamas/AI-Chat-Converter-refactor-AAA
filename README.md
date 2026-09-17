@@ -1,4 +1,4 @@
-# AI Chat Converter
+# WebDown
 
 Aplicativo desktop para converter páginas HTML salvas de chats de IA em Markdown limpo e estruturado. A interface React/Electron usa um motor Python local para identificar, limpar e organizar as mensagens da conversa.
 
@@ -56,7 +56,7 @@ O menu também oferece `build`, `python-test`, `clean` e `help`.
 
 No leitor Electron, escolha ou arraste um arquivo `.html` salvo pelo navegador. A aba **Conteúdo extraído** organiza o texto e diferencia visualmente mensagens do usuário (verde) e respostas da IA (azul). A aba **Página original** abre o HTML salvo em uma visualização isolada, preservando recursos locais permitidos.
 
-![Tela do AI Chat Converter](frontend/assets/frontend-preview.png)
+![Tela do WebDown](frontend/assets/frontend-preview.png)
 
 Para iniciar no Windows:
 

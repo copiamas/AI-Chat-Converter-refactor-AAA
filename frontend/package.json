@@ -1,9 +1,9 @@
 {
-  "name": "react-vite-tailwind",
+  "name": "webdown",
   "private": true,
-  "version": "0.0.0",
-  "description": "Leitor local de páginas HTML salvas",
-  "author": "AI Chat Converter",
+  "version": "1.0.0",
+  "description": "WebDown — leitor e conversor local de páginas HTML salvas",
+  "author": "WebDown",
   "type": "module",
   "main": "dist-electron/main.cjs",
   "scripts": {
@@ -37,11 +37,29 @@
     "vite-plugin-singlefile": "2.3.0"
   },
   "build": {
-    "appId": "com.aichatconverter.reader",
-    "productName": "AI Chat Converter",
-    "directories": { "output": "dist-release" },
-    "files": ["dist/**/*", "dist-electron/**/*", "package.json"],
-    "extraResources": [{ "from": "../backend/ai_converter_cli", "to": "backend/ai_converter_cli", "filter": ["!**/__pycache__/**", "!**/*.pyc"] }],
-    "win": { "target": "nsis" }
+    "appId": "com.webdown.reader",
+    "productName": "WebDown",
+    "icon": "assets/icons/webdown.ico",
+    "directories": {
+      "output": "dist-release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../backend/ai_converter_cli",
+        "to": "backend/ai_converter_cli",
+        "filter": [
+          "!**/__pycache__/**",
+          "!**/*.pyc"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    }
   }
 }
