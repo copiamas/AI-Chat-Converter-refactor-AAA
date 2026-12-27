@@ -82,12 +82,13 @@ test("renders the saved page inside the original tab with scripts, CSS and image
     await expect.poll(async () => (await state())?.bounds.width).not.toBe(first!.bounds.width);
     const resized = await state();
     expect(resized?.bounds.width).toBeGreaterThan(400);
-    await page.getByRole("button", { name: "Conteúdo extraído", exact: true }).click();
+    await page.getByRole("button", { name: "Criar Markdown", exact: true }).click();
     await expect.poll(async () => (await state())?.visible ?? false).toBe(false);
     await choose(path.resolve("tests/fixtures/chat.html"));
     await expect(page.locator("aside h2")).toHaveText("Conversa de teste");
+    await page.getByRole("button", { name: "Criar Markdown" }).click();
     await page.getByRole("textbox", { name: "Buscar no documento" }).fill("busca local");
-    await expect(page.locator(".results button").first()).toContainText("busca local");
+    await expect(page.locator(".results .part").first()).toContainText("busca local");
     const exportFolder = await mkdtemp(path.join(os.tmpdir(), "reader-export-"));
     const exportPath = path.join(exportFolder, "export.md");
     try {

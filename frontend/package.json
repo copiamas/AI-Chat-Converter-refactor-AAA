@@ -1,7 +1,7 @@
 {
   "name": "webdown",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "WebDown — leitor e conversor local de páginas HTML salvas",
   "author": "WebDown",
   "type": "module",
@@ -39,6 +39,7 @@
   "build": {
     "appId": "com.webdown.reader",
     "productName": "WebDown",
+    "fileAssociations": [{"ext":["html","htm"],"name":"WebDown HTML","role":"Viewer"}],
     "icon": "assets/icons/webdown.ico",
     "directories": {
       "output": "dist-release"

@@ -1,49 +1,456 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-const labels={ready:"Pronto",partial:"Parcial",review:"Revisão necessária",failed:"Falha"};
-const message=(e:unknown)=>(e instanceof Error?e.message:String(e)).split("|").at(-1)||"Falha inesperada.";
-export default function App(){
- const [doc,setDoc]=useState<ReaderDocument|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[query,setQuery]=useState(""),[tab,setTab]=useState<"content"|"original">("content"),[preview,setPreview]=useState<ReaderPreview|null>(null);
- const previewHost=useRef<HTMLDivElement>(null);
- const results=useMemo(()=>!doc||!query.trim()?[]:[...doc.turns.map((x,i)=>({id:`turn-${i}`,type:"Mensagem",label:x.author,text:x.text})),...doc.blocks.map(x=>({id:x.id,type:x.type,label:x.type,text:x.text||x.href||x.alt||""}))].filter(x=>x.text.toLocaleLowerCase().includes(query.toLocaleLowerCase())).slice(0,50),[doc,query]);
- async function load(run:()=>Promise<ReaderDocument|null>){setBusy(true);setError("");setNotice("");try{const d=await run();if(d){await window.readerAPI?.previewHide();setDoc(d);setPreview(d.preview||null);setTab("content")}}catch(e){setError(message(e))}finally{setBusy(false)}}
- useEffect(() => {
-   const api = window.readerAPI;
-   if (!api) return;
-   if (tab !== "original" || !doc) {
-     void api.previewHide().catch(e => setError(message(e)));
-     return;
-   }
-   let active = true;
-   const host = previewHost.current;
-   if (!host) return;
-   const fail = (e: unknown) => { if (active) setError(message(e)); };
-   const update = () => {
-     const box = host.getBoundingClientRect();
-     void api.previewBounds({ x: box.x, y: box.y, width: box.width, height: box.height }).catch(fail);
-   };
-   const observer = new ResizeObserver(update);
-   observer.observe(host);
-   window.addEventListener("resize", update);
-   window.addEventListener("scroll", update, true);
-   update();
-   void api.previewShow(doc.id).then(info => {
-     if (active) { setPreview(info); update(); }
-   }).catch(fail);
-   return () => {
-     active = false;
-     observer.disconnect();
-     window.removeEventListener("resize", update);
-     window.removeEventListener("scroll", update, true);
-     void api.previewHide().catch(() => {});
-   };
- }, [tab, doc]);
- useEffect(()=>{if(tab==="original")previewHost.current?.closest(".reader")?.scrollTo(0,0)},[tab]);
- useEffect(()=>()=>{void window.readerAPI?.previewHide()},[]);
- const choose=()=>window.readerAPI?load(()=>window.readerAPI!.choose()):setError("Abra o aplicativo Electron para acessar arquivos locais.");
- async function openExternal(){if(!doc||!window.readerAPI)return;try{await window.readerAPI.openExternal(doc.id)}catch(e){setError(message(e))}}
- async function exportMd(){if(!doc||!window.readerAPI)return;try{const p=await window.readerAPI.exportMarkdown(doc.id);if(p)setNotice(`Markdown salvo em ${p}`)}catch(e){setError(message(e))}}
- function drop(e:React.DragEvent){e.preventDefault();const file=e.dataTransfer.files[0];if(!file)return;if(!window.readerAPI)return setError("Arrastar arquivos exige o aplicativo Electron.");void load(()=>window.readerAPI!.importFile(file))}
- return <main className="shell" onDragOver={e=>e.preventDefault()} onDrop={drop}><header><div className="brand"><span className="mark">L</span><div><strong>Leitor local</strong><small>Arquivo inteligente · privado no seu computador</small></div></div><button className="primary" onClick={choose} disabled={busy}>{busy?"Importando…":"Importar HTML"}</button></header>
- {!doc?<section className="empty"><div className="emptyIcon">⌁</div><p className="eyebrow">UM ARQUIVO POR VEZ</p><h1>Traga uma página salva<br/>de volta à vida.</h1><p>Arraste um <b>.html</b> salvo pelo navegador ou escolha o arquivo.</p><button className="primary large" onClick={choose}>Escolher página HTML</button><span>Limite de 20 MiB · processamento local</span>{error&&<div className="error">{error}</div>}</section>:<div className="workspace"><aside><p className="eyebrow">DOCUMENTO</p><h2>{doc.title}</h2><div className={`status ${doc.status}`}>{labels[doc.status]}</div><dl><dt>Origem</dt><dd>{doc.source_name}</dd><dt>Tipo</dt><dd>{doc.detected_type}</dd><dt>Data detectada</dt><dd>{doc.captured_at||"Não informada"}</dd><dt>Confiança</dt><dd>{Math.round(doc.confidence*100)}%</dd></dl><p className="eyebrow">RECURSOS</p><div className="resourceStats"><span>{doc.resources.filter(r=>r.status==="found").length} encontrados</span><span>{doc.resources.filter(r=>r.status==="missing").length} ausentes</span><span>{doc.resources.filter(r=>r.status==="blocked").length} bloqueados</span></div>{doc.diagnostics.map(d=><div className="diagnostic" key={d.code}>{d.message}</div>)}</aside><section className="reader"><div className="toolbar"><div className="tabs"><button className={tab==="content"?"active":""} onClick={()=>setTab("content")}>Conteúdo extraído</button><button className={tab==="original"?"active":""} onClick={()=>setTab("original")}>Página original</button></div><button className="export" onClick={exportMd}>Exportar Markdown</button></div>
- {tab==="content"?<><div className="search"><input aria-label="Buscar no documento" placeholder="Buscar texto, links, tabelas ou código…" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<span>{results.length} ocorrência(s)</span>}</div>{query&&<div className="results">{results.map(r=><button key={r.id} onClick={()=>globalThis.document.getElementById(r.id)?.scrollIntoView({behavior:"smooth"})}><small>{r.type}</small><b>{r.label}</b><span>{r.text.slice(0,120)}</span></button>)}</div>}<article>{doc.turns.length?doc.turns.map((t,i)=>{const isUser=/usuário|usuario|user/i.test(t.author);return <section id={`turn-${i}`} className={`turn ${isUser?"user":"ai"}`} key={i}><div className="turnRoleBar"><strong>{isUser?"👤 Usuário":"🤖 IA"}</strong><span>{isUser?"Você enviou":"A IA respondeu"}</span></div><div className="turnMessage">{t.text}</div></section>;}):doc.blocks.map(b=><Block block={b} key={b.id}/>)}</article></>:<div className="original"><div className="fidelity" title={preview?.reasons.join(" ")}>Página salva · JavaScript e recursos locais habilitados. Conexões externas bloqueadas. <button className="inlineLink" onClick={openExternal}>Abrir arquivo no navegador</button></div><div ref={previewHost} className="nativePreview" aria-label="Página original incorporada"/></div>}{(error||notice)&&<div className={error?"toast error":"toast"}>{error||notice}</div>}</section></div>}</main>}
-function Block({block:b}:{block:ReaderBlock}){if(b.type==="heading")return <h2 id={b.id}>{b.text}</h2>;if(b.type==="code")return <pre id={b.id}><code>{b.text}</code></pre>;if(b.type==="table")return <div className="tableWrap" id={b.id}><table><tbody>{b.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></div>;if(b.type==="link")return <p id={b.id}><a>{b.text||b.href}</a></p>;return <p id={b.id}>{b.text||b.alt}</p>}
+import { useEffect, useRef, useState } from "react";
+import { markdown, type Page, type Part, type Folder } from "./reader";
+import { extract, parse, profile } from "./extract";
+import logo from "../assets/icons/webdown-approved.png";
+
+const api = window.readerAPI;
+const base = (path: string) => path.split(/[\\/]/).pop();
+const message = (e: unknown) => String(e).split("|").pop() || "Erro de leitura";
+const matches = (value: string, q: string) =>
+  value.toLocaleLowerCase().includes(q.trim().toLocaleLowerCase());
+const icons = {
+  folder:
+    "M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
+  file: "M5 3h9l5 5v13H5ZM14 3v6h5M9 13h6M9 17h4",
+  refresh: "M20 11a8 8 0 1 0-2 6M20 4v7h-7",
+  plus: "M12 5v14M5 12h14",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
+  save: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
+  globe:
+    "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20",
+  close: "M6 6l12 12M6 18 18 6",
+};
+function Icon({ name }: { name: keyof typeof icons }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={icons[name]} />
+    </svg>
+  );
+}
+function Attachment({ id, source }: { id: string; source: string }) {
+  const [url, setUrl] = useState<string | null>();
+  useEffect(() => {
+    let active = true;
+    api
+      ?.image(id, source)
+      .then((data) => {
+        if (active) setUrl(data);
+      })
+      .catch(() => {
+        if (active) setUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, source]);
+  return url ? (
+    <img src={url} alt="" />
+  ) : url === null ? (
+    <small>Indisponível · desmarque para exportar</small>
+  ) : null;
+}
+export default function App() {
+  const [doc, setDoc] = useState<Page>(),
+    [site, setSite] = useState(""),
+    [folders, setFolders] = useState<Folder[]>([]);
+  const [filter, setFilter] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [writing, setWriting] = useState(false);
+  const [parts, setParts] = useState<Part[]>([]),
+    [excluded, setExcluded] = useState(new Set<number>()),
+    [query, setQuery] = useState(""),
+    [notice, setNotice] = useState("");
+  const host = useRef<HTMLDivElement>(null),
+    sequence = useRef(0);
+  async function load(task: Promise<Page | null>) {
+    const seq = ++sequence.current;
+    setBusy(true);
+    setError("");
+    try {
+      const page = await task;
+      if (!page || seq !== sequence.current) return;
+      const dom = parse(page.html);
+      setSite(profile(dom)?.name || "HTML");
+      setDoc({
+        ...page,
+        title: dom.querySelector("title")?.textContent?.trim() || page.title,
+      });
+      setWriting(false);
+      setParts([]);
+      setExcluded(new Set());
+      setQuery("");
+      setNotice("");
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      if (seq === sequence.current) setBusy(false);
+    }
+  }
+  function library(action?: "add" | "remove", root?: string) {
+    if (!api)
+      return setError("Abra o WebDown pelo aplicativo para acessar pastas.");
+    setError("");
+    api
+      .library(action, root)
+      .then(setFolders)
+      .catch((e) => setError(message(e)));
+  }
+  useEffect(() => {
+    if (!api) return;
+    library();
+    return api.onOpen((path) => void load(api.open(path)));
+  }, []);
+  useEffect(() => {
+    const panel = host.current;
+    if (!api || !panel || writing || !doc) return;
+    function resize() {
+      const { x, y, width, height } = panel!.getBoundingClientRect();
+      void api!.previewBounds({ x, y, width, height });
+    }
+    const observer = new ResizeObserver(resize);
+    observer.observe(panel);
+    resize();
+    api.previewShow(doc.id).catch((e) => setError(message(e)));
+    return () => {
+      observer.disconnect();
+      void api.previewHide();
+    };
+  }, [doc, writing]);
+  function choose() {
+    if (api) void load(api.choose());
+    else setError("Abra o aplicativo WebDown para importar arquivos.");
+  }
+  function create() {
+    if (!doc) return;
+    if (!parts.length)
+      setParts([{ role: "", text: "# " + doc.title }, ...extract(doc.html)]);
+    setWriting(true);
+    setError("");
+  }
+  const selected = parts.filter((_, i) => !excluded.has(i));
+  function toggle(indices: number[], include: boolean) {
+    const next = new Set(excluded);
+    indices.forEach((i) => (include ? next.delete(i) : next.add(i)));
+    setExcluded(next);
+    setNotice("");
+  }
+  async function save() {
+    if (!api || !doc) return;
+    setError("");
+    setBusy(true);
+    try {
+      const file = await api.save(doc.id, selected);
+      if (file) setNotice("Markdown salvo em " + file);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        if (api && e.dataTransfer.files.length)
+          void load(api.importFile(e.dataTransfer.files[0]));
+      }}
+    >
+      <aside>
+        <div className="brand">
+          <img src={logo} alt="" />
+          WebDown
+        </div>
+        <button className="open" onClick={choose} disabled={busy}>
+          <Icon name="plus" />
+          Importar HTML
+        </button>
+        <input
+          hidden
+          type="file"
+          id="fileInput"
+          accept=".html,.htm"
+          onChange={(e) => {
+            if (api && e.target.files?.[0])
+              void load(api.importFile(e.target.files[0]));
+          }}
+        />
+        <div className="row">
+          <small>BIBLIOTECA</small>
+          <button
+            aria-label="Atualizar pastas"
+            title="Atualizar pastas"
+            onClick={() => library()}
+          >
+            <Icon name="refresh" />
+          </button>
+        </div>
+        <label className="search">
+          <Icon name="search" />
+          <input
+            placeholder="Buscar na biblioteca"
+            aria-label="Buscar na biblioteca"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+        </label>
+        <section className="tree">
+          {folders.map(({ root, files, error }) => (
+            <details open key={root}>
+              <summary title={root}>
+                <Icon name="folder" />
+                <strong>{base(root)}</strong>
+                <small>{files.length}</small>
+                <button
+                  title="Remover da biblioteca sem apagar arquivos"
+                  aria-label="Remover pasta"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    library("remove", root);
+                  }}
+                >
+                  <Icon name="close" />
+                </button>
+              </summary>
+              {error && <p>{error}</p>}
+              {!files.length && !error && <p>Nenhum HTML nesta pasta.</p>}
+              {files
+                .filter((f) => matches(f, filter))
+                .map((f) => {
+                  const full =
+                    root.replace(/[\\/]$/, "") +
+                    (root.includes("\\") ? "\\" : "/") +
+                    f;
+                  return (
+                    <button
+                      key={f}
+                      title={full}
+                      className={doc?.source === full ? "current" : ""}
+                      onClick={() => load(api!.open(full))}
+                    >
+                      <Icon name="file" />
+                      <span>{f}</span>
+                    </button>
+                  );
+                })}
+            </details>
+          ))}
+          {!folders.length && (
+            <p>
+              Adicione uma pasta para encontrar suas páginas e subpastas aqui.
+            </p>
+          )}
+          <button className="add" onClick={() => library("add")}>
+            <Icon name="folder" />
+            Adicionar pasta
+          </button>
+        </section>
+        {doc && (
+          <div className="info">
+            <small>EM LEITURA</small>
+            <h2 title={doc.source} id="documentTitle">
+              {doc.title}
+            </h2>
+            <span>{site}</span>
+          </div>
+        )}
+        <footer>
+          <i />
+          Processamento local
+        </footer>
+      </aside>
+      <section className="body">
+        {error && (
+          <div role="alert" className="error">
+            {error}
+            <button onClick={() => setError("")}>Fechar</button>
+          </div>
+        )}
+        {busy && <progress />}
+        {!doc ? (
+          <div className="empty">
+            <div className="paper">
+              <Icon name="globe" />
+            </div>
+            <h1>Abra uma página salva</h1>
+            <p>
+              Arraste um arquivo HTML para cá ou escolha uma página
+              <br /> na biblioteca para ler a versão original.
+            </p>
+            <button className="primary" onClick={choose}>
+              <Icon name="file" />
+              Escolher arquivo
+            </button>
+            <small>HTML ou HTM · até 20 MiB</small>
+          </div>
+        ) : (
+          <>
+            <header>
+              <button
+                className={!writing ? "active" : ""}
+                id="originalTab"
+                onClick={() => setWriting(false)}
+              >
+                <Icon name="globe" />
+                Página original
+              </button>
+              {writing ? (
+                <>
+                  <b>Criar Markdown</b>
+                  <button
+                    className="primary"
+                    disabled={busy || !selected.length}
+                    onClick={save}
+                  >
+                    <Icon name="save" />
+                    Exportar Markdown
+                  </button>
+                </>
+              ) : (
+                <button className="primary" onClick={create}>
+                  <Icon name="file" />
+                  Criar Markdown
+                </button>
+              )}
+            </header>
+            {!writing ? (
+              <>
+                <div className="caption">
+                  <span title={doc.source}>{base(doc.source)}</span>
+                  {doc.limited ? "Recursos externos bloqueados" : "Cópia local"}
+                  <button
+                    onClick={() =>
+                      api
+                        ?.openExternal(doc.id)
+                        .catch((e) => setError(message(e)))
+                    }
+                  >
+                    Abrir externamente ↗
+                  </button>
+                </div>
+                <div
+                  ref={host}
+                  className="nativePreview"
+                  aria-label="Página original incorporada"
+                />
+              </>
+            ) : (
+              <>
+                <section className="tools">
+                  <label className="search">
+                    <Icon name="search" />
+                    <input
+                      placeholder="Buscar no documento"
+                      aria-label="Buscar no documento"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </label>
+                  {["Tudo", "Perguntas", "Respostas", "Imagens"].map(
+                    (label, j) => {
+                      const indices = parts.flatMap((p, i) =>
+                        j === 0 ||
+                        (j === 1
+                          ? p.role === "Você"
+                          : j === 2
+                            ? p.role && p.role !== "Você" && !p.image
+                            : p.image)
+                          ? [i]
+                          : [],
+                      );
+                      return (
+                        indices.length > 0 && (
+                          <label key={label}>
+                            <input
+                              type="checkbox"
+                              checked={indices.every((i) => !excluded.has(i))}
+                              onChange={(e) =>
+                                toggle(indices, e.target.checked)
+                              }
+                            />
+                            {label}
+                          </label>
+                        )
+                      );
+                    },
+                  )}
+                  <small>
+                    {selected.length} de {parts.length}
+                  </small>
+                </section>
+                {notice && <div className="toast">{notice}</div>}
+                <section className="scroll">
+                  <article>
+                    {parts.length === 1 && (
+                      <p>Nenhum conteúdo legível encontrado no HTML salvo.</p>
+                    )}
+                    <details className="preview">
+                      <summary>Prévia do Markdown</summary>
+                      {selected.some((p) => p.image) && (
+                        <small>
+                          Os caminhos das imagens são ilustrativos. A pasta de
+                          anexos será criada ao salvar.
+                        </small>
+                      )}
+                      <pre>
+                        {markdown(
+                          selected,
+                          (i) => "webdown-anexos/imagem-" + (i + 1),
+                        )}
+                      </pre>
+                    </details>
+                    <div className="results">
+                      {parts.map(
+                        (p, i) =>
+                          matches(p.text, query) && (
+                            <label
+                              key={i}
+                              className={
+                                "part " + (excluded.has(i) ? "off" : "")
+                              }
+                            >
+                              <input
+                                type="checkbox"
+                                checked={!excluded.has(i)}
+                                onChange={(e) => toggle([i], e.target.checked)}
+                              />
+                              <div>
+                                <small
+                                  className={p.role === "Você" ? "user" : ""}
+                                >
+                                  {i === 0
+                                    ? "Título"
+                                    : p.image
+                                      ? "Imagem"
+                                      : p.role || "Texto"}
+                                </small>
+                                {p.image && (
+                                  <Attachment id={doc.id} source={p.image} />
+                                )}
+                                <span>{p.text}</span>
+                              </div>
+                            </label>
+                          ),
+                      )}
+                    </div>
+                  </article>
+                </section>
+              </>
+            )}
+          </>
+        )}
+      </section>
+    </main>
+  );
+}
