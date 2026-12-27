@@ -7,19 +7,12 @@ setlocal enabledelayedexpansion
 
 title WebDown - Electron
 
-:: OpenDesign artifact path
-set OPENDESIGN_HTML=%USERPROFILE%\AppData\Roaming\Open Design\namespaces\release-stable-win\data\projects\ai-chat-converter-reader-ui\ai-chat-converter.html
 
 :: Verificar Node
 where node >nul 2>&1
 if %errorlevel% neq 0 (echo [ERRO] Node.js nao encontrado & pause & exit /b 1)
 
-:: Verificar Python
-where python >nul 2>&1
-if %errorlevel% neq 0 (where py >nul 2>&1)
-if %errorlevel% neq 0 (echo [ERRO] Python nao encontrado & pause & exit /b 1) else set PYTHON=py
-set PYTHON=python 2>nul
-
+set PYTHON=python
 set PKG_MANAGER=npm
 where pnpm >nul 2>&1 && set PKG_MANAGER=pnpm
 
@@ -53,10 +46,10 @@ exit /b 1
 :menu
 cls
 echo ================================================================
-echo  WebDown / Electron - React UI + Python Engine
+echo  WebDown / Electron - React UI
 echo ================================================================
 echo [1] Dev Server  [2] Build  [3] Electron  [4] Cli
-echo [5] Install    [6] Clean  [7] Help     [8] Sync OpenDesign [0] Sair
+echo [5] Install    [6] Clean  [7] Help     [8] Recompilar UI [0] Sair
 echo ================================================================
 set /p c=Opcao:
 if "%c%"=="1" goto dev
@@ -87,64 +80,11 @@ pause
 goto menu
 
 :electron
-cd /d "%PROJECT_ROOT%"
-set "DIST_HTML=%PROJECT_ROOT%frontend\dist\index.html"
-set "PATCH_SCRIPT=%PROJECT_ROOT%frontend\scripts\patch-opendesign.cjs"
-echo [OPEN DESIGN] Sincronizando UI do OpenDesign...
-if exist "%OPENDESIGN_HTML%" (
-    copy /y "%OPENDESIGN_HTML%" "%DIST_HTML%" >nul
-    if errorlevel 1 (
-        echo [ERRO] Nao foi possivel copiar o artefato do OpenDesign.
-        pause
-        goto menu
-    )
-    echo [OPEN DESIGN] UI copiada para frontend\dist\index.html
-) else (
-    echo [AVISO] Artifacto do OpenDesign nao encontrado em:
-    echo  %OPENDESIGN_HTML%
-    echo  Abra o projeto "AI Chat Converter Reader UI" no OpenDesign e tente novamente.
-    pause
-    goto menu
-)
-echo [OPEN DESIGN] Aplicando patch para aba "Pagina original"...
-node "%PATCH_SCRIPT%" "%DIST_HTML%"
-if errorlevel 1 (
-    echo [ERRO] Falha ao aplicar patch do OpenDesign.
-    pause
-    goto menu
-)
-echo [ELECTRON] Build do frontend...
-if not exist "%DIST_HTML%" (
-    cd /d %PROJECT_ROOT%frontend && call npm run build
-    if %errorlevel% neq 0 echo [ERRO] Build falhou & pause & goto menu
-)
-echo [ELECTRON] Compilando main/preload (electron:build)...
-cd /d %PROJECT_ROOT%frontend
-call npm run electron:build
-if %errorlevel% neq 0 echo [ERRO] Compilacao Electron falhou & pause & goto menu
-
-echo [ELECTRON] Verificando Python backend...
-cd /d %PROJECT_ROOT%backend
-set PYTHONIOENCODING=utf-8
-%PYTHON% -m ai_converter_cli.cli "%PROJECT_ROOT%backend\exemplos" --indice 1 --force >nul 2>&1 && echo [PYTHON] Backend OK || echo [PYTHON] Backend nao instalado - use 'run.bat install'
-
-echo [ELECTRON] Abrindo app desktop...
-cd /d %PROJECT_ROOT%frontend
-set ELECTRON_OVERRIDE_DIST_PATH=%PROJECT_ROOT%frontend\node_modules\electron\dist
-if not exist "node_modules\electron\dist\electron.exe" (
-    echo [ELECTRON] Binario ausente; baixando runtime do Electron...
-    call npm install --ignore-scripts=false electron@44.0.0 --save-dev
-    if exist "node_modules\electron\install.js" node "node_modules\electron\install.js"
-)
-if not exist "node_modules\electron\dist\electron.exe" (
-    echo [ERRO] Binario do Electron nao foi instalado.
-    echo Execute 'run.bat install' e tente novamente.
-    pause
-    goto menu
-)
-call "node_modules\.bin\electron.cmd" dist-electron/main.cjs
-pause
-goto menu
+cd /d "%PROJECT_ROOT%frontend"
+call npm run verify:build
+if errorlevel 1 exit /b 1
+call "node_modules\.bin\electron.cmd" . "%~2"
+exit /b %errorlevel%
 
 :python_test
 cd /d %PROJECT_ROOT%backend
@@ -172,7 +112,7 @@ goto menu
 
 :install
 cd /d %PROJECT_ROOT%frontend && call %PKG_MANAGER% install
-cd /d %PROJECT_ROOT%frontend && call %PKG_MANAGER% rebuild electron
+cd /d %PROJECT_ROOT%frontend && node node_modules\electron\install.js
 echo [INSTALL] Dependencias Node instaladas.
 cd /d %PROJECT_ROOT%backend && %PYTHON% -m pip install -e ".[dev]" -q 2>nul || %PYTHON% -m pip install -e "." -q 2>nul
 echo [INSTALL] Python backend instalado.
@@ -186,33 +126,7 @@ pause
 goto menu
 
 :sync
-cd /d "%PROJECT_ROOT%"
-set "DIST_HTML=%PROJECT_ROOT%frontend\dist\index.html"
-set "PATCH_SCRIPT=%PROJECT_ROOT%frontend\scripts\patch-opendesign.cjs"
-echo [OPEN DESIGN] Sincronizando UI para frontend\dist\index.html...
-if exist "%OPENDESIGN_HTML%" (
-    copy /y "%OPENDESIGN_HTML%" "%DIST_HTML%" >nul
-    if errorlevel 1 (
-        echo [ERRO] Nao foi possivel copiar o artefato do OpenDesign.
-        pause
-        goto menu
-    )
-    echo [OPEN DESIGN] UI copiada.
-    echo [OPEN DESIGN] Aplicando patch para aba "Pagina original"...
-    node "%PATCH_SCRIPT%" "%DIST_HTML%"
-    if errorlevel 1 (
-        echo [ERRO] Falha ao aplicar patch.
-        pause
-        goto menu
-    )
-    echo [OK] UI sincronizada com sucesso.
-) else (
-    echo [ERRO] Artifacto do OpenDesign nao encontrado.
-    echo  Verifique se o projeto esta aberto no OpenDesign:
-    echo  AI Chat Converter Reader UI
-)
-pause
-goto menu
+goto build
 
 :opendesign
 start "" "%USERPROFILE%\AppData\Roaming\Open Design\Open Design.exe"
@@ -226,13 +140,13 @@ echo  WebDown / Electron
 echo  Uso: run.bat [dev^|build^|electron^|cli^|python-test^|install^|clean^|opendesign^|sync^|help]
 echo  dev         - Servidor de desenvolvimento
 echo  build       - Build de producao
-echo  electron     - App desktop (Electron + OpenDesign UI)
+echo  electron     - App desktop (Electron + React)
 echo  cli          - Abre a CLI interativa de conversao
 echo  python-test - Testa CLI Python
 echo  install      - Instala dependencias
 echo  clean       - Limpa node_modules
 echo  opendesign   - Abre o OpenDesign
-echo  sync        - Sincroniza a UI do OpenDesign para dist/
+echo  sync        - Recompila a interface WebDown
 echo  help        - Mostra esta ajuda
 pause
 if not "%~1"=="" exit /b 0

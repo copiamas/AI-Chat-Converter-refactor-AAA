@@ -1,100 +1,56 @@
-# WebDown
+# WebDown 1.1.0
 
-Aplicativo desktop para converter páginas HTML salvas de chats de IA em Markdown limpo e estruturado. A interface React/Electron usa um motor Python local para identificar, limpar e organizar as mensagens da conversa.
+O WebDown abre páginas HTML salvas no Windows e permite transformar trechos escolhidos em notas Markdown com imagens. A leitura e a conversão acontecem no computador.
 
-## Recursos
+## Novidades da versão 1.1.0
 
-- Conversão de arquivos HTML de ChatGPT, Google AI Mode e páginas genéricas.
-- Extração semântica de parágrafos, listas, tabelas, citações e blocos de código.
-- Identificação de papéis por metadados do DOM e heurísticas com nível de confiança.
-- Filtro de elementos da interface, texto repetido e ruído de plataforma.
-- Exportação de Markdown, com metadados e estatísticas opcionais.
-- Execução local: o conteúdo do chat não é enviado a servidores.
+- **Biblioteca por pastas.** Adicione diretórios, encontre páginas pelo nome ou caminho e mantenha as pastas disponíveis entre sessões.
+- **Abertura direta.** O menu **Abrir com** do Windows carrega o arquivo escolhido mesmo quando o WebDown já está aberto.
+- **Página original primeiro.** A seleção de conteúdo e a prévia aparecem ao clicar em **Criar Markdown**.
+- **Exportação para o Obsidian.** Escolha perguntas, respostas, imagens ou blocos individuais. O WebDown salva os anexos com links relativos.
+- **Correção no Google Modo IA.** A extração preserva o texto das respostas e filtra dados internos, avisos de cópia e ícones de referência.
 
-## Arquitetura
+![WebDown 1.1.0 com biblioteca lateral e seleção de blocos de uma conversa de teste](frontend/assets/frontend-preview.png)
 
-O conversor processa o HTML em seis etapas determinísticas:
+## Como usar
 
-```text
-Ingestão → Parse → Detecção da plataforma → Sanitização → Extração → Markdown
-```
+1. Abra um arquivo .html ou .htm com o WebDown pelo menu **Abrir com** do Windows. Também é possível arrastar o arquivo para a biblioteca ou usar **Importar HTML**. O limite por página é de 20 MiB.
+2. Use **Adicionar pasta** para listar páginas e subpastas. Os caminhos das pastas ficam no perfil local em `library.json`. Use **Atualizar pastas** para buscar alterações. Remover uma pasta da biblioteca mantém os arquivos no disco.
+3. A primeira tela mostra a **Página original** em uma área isolada. Guarde a pasta de recursos ao lado do HTML. Recursos externos podem ficar ausentes.
+4. Use **Criar Markdown** e marque os blocos que deseja salvar. A busca filtra a lista sem alterar a seleção. A prévia mostra o texto da nota e caminhos ilustrativos das imagens.
+5. Para usar no Obsidian, salve a nota dentro do cofre. Se houver imagens selecionadas, mantenha a pasta `webdown-…` ao lado do arquivo .md. Cada exportação cria uma nova pasta de anexos para evitar sobrescrever imagens anteriores.
 
-Durante a extração, as mensagens são agrupadas em turnos de `user`, `assistant` ou `system`. O resultado inclui diagnósticos e uma medida de confiança para facilitar a revisão de conversões ambíguas.
+O leitor busca mensagens de ChatGPT, Claude, Gemini e Google Modo IA na estrutura salva do HTML. Páginas genéricas usam o conteúdo principal. A extração ignora comentários, scripts e dados ocultos. Conteúdo criado apenas durante a execução de scripts pode aparecer na página original e faltar na exportação. Confira a prévia.
 
-## Estrutura
+Imagens PNG, JPEG, GIF e WebP embutidas em base64 ou referenciadas por caminhos locais relativos são aceitas. Imagens externas não são baixadas. Desmarque os anexos indisponíveis antes de exportar.
 
-```text
-frontend/  Interface React/Vite, integração Electron e motor TypeScript no navegador
-backend/   Biblioteca e CLI Python de conversão, exemplos e 73 testes
-run.bat    Menu de execução para Windows
-```
+## Desenvolvimento no Windows
 
-## Pré-requisitos
-
-- Node.js 20 ou superior
-- Python 3.10 ou superior
-- npm ou pnpm
-
-## Executar no Windows
-
-Instale as dependências e abra o aplicativo desktop:
+O aplicativo usa React e Electron. Para compilar e testar, use Node.js 22.12 ou superior e npm. Execute os comandos abaixo na pasta `frontend`.
 
 ```bat
-run.bat install
-run.bat electron
+npm ci
+node node_modules/electron/install.js
+npm run verify:build
+npm run test:reader
+npm run electron
 ```
 
-Para trabalhar apenas na interface web:
+O teste opcional da conversa do Google usa a variável `WEBDOWN_SAMPLE` com o caminho do HTML de exemplo sobre Kars. Os demais usam arquivos de teste locais.
 
-```bat
-run.bat dev
-```
+O comando `run.bat electron` na raiz recompila e abre a interface React. A opção `sync` recompila a interface local.
 
-O menu também oferece `build`, `python-test`, `clean` e `help`.
+## Instalador do Windows
 
-## Uso da interface
-
-No leitor Electron, escolha ou arraste um arquivo `.html` salvo pelo navegador. A aba **Conteúdo extraído** organiza o texto e diferencia visualmente mensagens do usuário (verde) e respostas da IA (azul). A aba **Página original** abre o HTML salvo em uma visualização isolada, preservando recursos locais permitidos.
-
-![Tela do WebDown](frontend/assets/frontend-preview.png)
-
-Para iniciar no Windows:
-
-```bat
-run.bat electron
-```
-
-O launcher sincroniza a interface do OpenDesign, aplica o patch do preview original e abre o Electron. Ele pode ser chamado a partir de qualquer pasta do projeto.
+Para gerar o instalador NSIS, execute `npm run dist` na pasta `frontend`. O arquivo gerado é `frontend/dist-release/WebDown Setup 1.1.0.exe`. A versão desktop funciona sem instalar o Python.
 
 ## CLI Python
 
-O backend converte todos os arquivos HTML de uma pasta, ou permite selecionar um arquivo pelo índice:
-
-```bash
-cd backend
-python -m ai_converter_cli.cli exemplos --indice 1 --force
-```
-
-Consulte [backend/README.md](backend/README.md) para as opções disponíveis e exemplos completos.
-
-## Validação
+Instale o backend separadamente para converter arquivos em lote pela linha de comando. Consulte [backend/README.md](backend/README.md).
 
 ```bat
-cd frontend && npm run build
-cd ..\backend && python -m pytest
-npx playwright test frontend/tests/e2e/opendesign-preview.spec.ts
+cd backend
+python -m pip install -e ".[dev]"
+python -m pytest
+python -m ai_converter_cli.cli exemplos --indice 1 --force
 ```
-
-## Segurança e privacidade
-
-- Limite de entrada de 20 MB para o motor TypeScript.
-- URLs `javascript:` e links inseguros são descartados durante a renderização.
-- Arquivos de saída são gravados de forma segura pelo backend.
-- O processamento ocorre no computador do usuário.
-
-## Contribuição
-
-Use branches curtas e commits convencionais, como `feat:`, `fix:`, `docs:` e `test:`. Antes de abrir um pull request, execute o build do frontend e a suíte Python.
-## Distribuição do Electron
-
-Na pasta `frontend`, execute `npm run dist` para gerar o instalador Windows NSIS em `frontend/dist-release/`. O instalador inclui a interface Electron e o código do backend; o computador de destino precisa ter Python 3.11+ instalado e o pacote do backend disponível (`run.bat install`).
